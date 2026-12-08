@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#14101c">
+    <title>Cupcake Night | Pizzeria Escape</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="game.js" defer></script>
+</head>
+<body>
+    <main>
+        <h1 class="screen-reader-only">Cupcake Night</h1>
+        <div class="game-frame">
+            <canvas id="game" width="1280" height="720" tabindex="0" aria-label="Cupcake Night. Collect all cupcakes, hide in vents from the ghost children, then escape the pizzeria. Move with WASD or arrows, E to use vents, Escape to return.">Cupcake Night requires a browser that supports HTML Canvas.</canvas>
+            <p id="loading-message" role="status">Locking the pizzeria doors…</p>
+        </div>
+        <div class="game-notes">
+            <p><strong>Cupcake Night</strong> <span>Collect. Hide. Escape.</span></p>
+            <p>WASD / ← ↑ ↓ → Move <span>·</span> E Vent <span>·</span> Esc Back</p>
+        </div>
+        <nav class="screen-reader-only" aria-label="Keyboard-accessible game controls">
+            <button id="accessible-play" type="button">Start Cupcake Night</button>
+            <button id="accessible-settings" type="button">Open game settings</button>
+            <button id="accessible-back" type="button">Back to menu</button>
+        </nav>
+        <p id="game-status" class="screen-reader-only" role="status" aria-live="polite"></p>
+    </main>
+</body>
+</html>
