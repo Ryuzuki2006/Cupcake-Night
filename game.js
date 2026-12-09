@@ -17,13 +17,13 @@ const IMAGE_FILES = {
 };
 
 const SOUND_FILES = {
-    bg:      './assets/audio/background.mp3',
-    cupcake: './assets/audio/cupcake.mp3',
-    vent:    './assets/audio/vent.mp3',
-    chase:   './assets/audio/chase.mp3',
-    scare:   './assets/audio/jumpscare.mp3',
-    spring:  './assets/audio/springtrap.mp3',
-    win:     './assets/audio/escape.mp3'
+    bg:      './assets/music/bgmusic.mp3',
+    cupcake: './assets/music/cupcake.mp3',
+    vent:    './assets/music/vent.mp3',
+    chase:   './assets/music/chase.mp3',
+    scare:   './assets/music/jumpscare.mp3',
+    spring:  './assets/music/springtrap.mp3',
+    win:     './assets/music/victory.mp3'
 };
 
 const images = {}, sounds = {};
@@ -102,6 +102,7 @@ const springFrames = [];
 const playerFrames = [];
 
 const CHASE_SPEED = 140;
+let chaseMusicPlaying = false;
 
 const player = {
     x: 960,
@@ -140,27 +141,40 @@ function loadSounds() {
         const audio = new Audio();
         audio.src = path;
         audio.preload = 'auto';
+
+        if (name === 'vent') {
+            audio.playbackRate = 5.0;
+        }
+
         audio.addEventListener('error', () => {
             delete sounds[name];
         });
+
         sounds[name] = audio;
+        audio.load();
     });
 
     if (sounds.bg) sounds.bg.loop = true;
 }
-
 function play(name) {
     const audio = sounds[name];
     if (!settings.sound || !audio) return;
+
     audio.currentTime = 0;
+
     audio.play().catch(() => {});
 }
 
 function stopSound(name) {
-    if (sounds[name]) sounds[name].pause();
-}
+    if (sounds[name]) {
+        sounds[name].pause();
+        sounds[name].currentTime = 0;
+    }
 
-/* ============ DRAW HELPERS ============ */
+    if (name === 'chase') {
+        chaseMusicPlaying = false;
+    }
+}
 
 function text(message, x, y, size = 22, color = '#e8dcc4', align = 'center') {
     ctx.fillStyle = color;
@@ -269,12 +283,7 @@ function drawGhost(g) {
     ctx.restore();
 }
 
-/* ============ PLAYER ANIMATION ============ */
 
-// Uses the existing player.png sprite sheet.
-// Top row: idle breathing frames.
-// Bottom row: walking frames.
-// The original image is never modified.
 
 function preparePlayerFrames() {
     const img = images.player;
@@ -390,7 +399,6 @@ function drawPlayer() {
     });
 }
 
-// Finds the 4 walking frames in the sprite sheet automatically.
 function prepareSpringtrap() {
     const img = images.springtrap;
     if (!img) return;
@@ -500,12 +508,17 @@ function drawSpringtrap() {
     text('SPRINGTRAP', x, y + 54, 11, '#fff');
 }
 
-/* ============ GAME LOGIC ============ */
 
 function changeScreen(next) {
     screen = next;
     keys.clear();
     interact = false;
+
+    if (next === 'menu' || next === 'settings') {
+        stopSound('bg');
+        stopSound('spring');
+        stopSound('chase');
+    }
 
     status.textContent =
         next === 'menu' ? 'Cupcake Night menu.' :
@@ -556,6 +569,7 @@ function startGame() {
     chaseWarning = 0;
 
     stopSound('win');
+    stopSound('spring');   // <-- added
     play('bg');
     changeScreen('play');
 }
@@ -590,6 +604,8 @@ function enterVent(i) {
     player.ventIndex = i;
     player.x = vents[i].x;
     player.y = vents[i].y;
+
+    stopSound('chase');
     play('vent');
 
     ghosts.forEach(g => {
@@ -712,6 +728,8 @@ function updatePlayer(dt) {
     if (escapeMode && player.y > WH - 6) {
         screen = 'win';
         stopSound('bg');
+        stopSound('chase');
+        stopSound('spring');   // <-- cut Springtrap music
         play('win');
         status.textContent = 'You escaped the pizzeria!';
     }
@@ -727,7 +745,6 @@ function updateGhosts(dt) {
         const sight = 360;
 
         if (!player.hidden && dist < sight) {
-            if (g.state !== 'chase') play('chase');
             g.state = 'chase';
             g.tx = player.x;
             g.ty = player.y;
@@ -773,10 +790,26 @@ function updateGhosts(dt) {
         if (!player.hidden && dist < 34) {
             screen = 'gameover';
             stopSound('bg');
+            stopSound('chase');
+            stopSound('spring');   // <-- added
             play('scare');
             status.textContent = 'The ghosts caught you.';
         }
     });
+
+    const anyGhostChasing =
+        !player.hidden && ghosts.some(g => g.state === 'chase');
+
+    if (anyGhostChasing && !chaseMusicPlaying) {
+        if (settings.sound && sounds.chase) {
+            sounds.chase.currentTime = 0;
+            sounds.chase.play().catch(() => {});
+            chaseMusicPlaying = true;
+        }
+    }
+    else if (!anyGhostChasing && chaseMusicPlaying) {
+        stopSound('chase');
+    }
 }
 
 const SPRING_SIZE = 36, PATH_SIZE = 46, GRID = 24;
@@ -996,6 +1029,8 @@ function updateSpring(dt) {
         Math.abs(player.y - spring.y) < 34) {
         screen = 'gameover';
         stopSound('bg');
+        stopSound('chase');
+        stopSound('spring');   // <-- added
         play('scare');
         status.textContent = 'Springtrap caught you.';
     }
@@ -1226,7 +1261,11 @@ function drawSettings() {
         745, 299, 104, 48,
         () => {
             settings.sound = !settings.sound;
-            if (!settings.sound) stopSound('bg');
+            if (!settings.sound) {
+                stopSound('bg');
+                stopSound('chase');
+                stopSound('spring');
+            }
         }
     );
 
@@ -1332,7 +1371,7 @@ canvas.addEventListener('keydown', e => {
     const k = e.key.toLowerCase();
 
     if (k === 'escape') {
-        stopSound('bg');
+        stopSound('chase');
         changeScreen('menu');
         return;
     }
@@ -1361,7 +1400,6 @@ document.getElementById('accessible-play').addEventListener('click', startGame);
 document.getElementById('accessible-settings').addEventListener('click', () => changeScreen('settings'));
 document.getElementById('accessible-back').addEventListener('click', () => changeScreen('menu'));
 
-/* ============ START ============ */
 
 loadSounds();
 buildGrid();
